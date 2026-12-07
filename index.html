@@ -346,18 +346,25 @@
     -webkit-tap-highlight-color:transparent;
     transition:background .18s ease, transform .22s cubic-bezier(.2,.7,.3,1);
   }
-  .mark:hover{background:var(--pill)}
+  .mark:hover{background:transparent}
+  .mark:hover .ico{transform:translateY(-1px); box-shadow:0 10px 22px rgba(0,0,0,.10), inset 0 1px 0 rgba(255,255,255,1), inset 0 0 0 1px rgba(255,255,255,.7), inset 0 -8px 14px -10px rgba(0,0,0,.10)}
   .mark:active{transform:scale(.96)}
   .mark .ico{
     width:40px;
     height:40px;
     border-radius:13px;
-    background:var(--pill);
+    background:linear-gradient(160deg, rgba(255,255,255,.58) 0%, rgba(252,253,255,.34) 50%, rgba(244,248,253,.42) 100%);
+    -webkit-backdrop-filter:blur(6px) saturate(190%) brightness(1.04);
+    backdrop-filter:blur(6px) saturate(190%) brightness(1.04);
+    box-shadow:0 4px 14px rgba(15,23,42,.08), 0 0 0 .5px rgba(15,23,42,.06),
+               inset 0 1px 0 rgba(255,255,255,1),
+               inset 0 0 0 1px rgba(255,255,255,.75),
+               inset 0 -8px 14px -10px rgba(15,23,42,.10);
     display:flex;
     align-items:center;
     justify-content:center;
     overflow:hidden;
-    transition:background .18s ease, box-shadow .18s ease;
+    transition:background .18s ease, box-shadow .22s ease, transform .22s cubic-bezier(.2,.7,.3,1);
   }
   .mark .ico img{width:22px; height:22px; object-fit:contain; display:block; border-radius:4px}
   .mark .ph{font-size:17px; font-weight:600; color:var(--muted); text-transform:uppercase}
@@ -403,7 +410,7 @@
   /* 视觉 20px，实际可点区域外扩到 40px，手指不必点得那么准 */
   .del::before{content:''; position:absolute; inset:-10px; border-radius:50%}
   .bookmarks.edit .del{opacity:1; transform:scale(1); pointer-events:auto; color:var(--fg)}
-  .bookmarks.edit .mark .ico{box-shadow:0 0 0 1.5px var(--pill-focus)}
+  .bookmarks.edit .mark .ico{outline:1.5px solid var(--pill-focus)}
   /* 编辑态拖拽排序 */
   .bookmarks.edit .mark{cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none}
   .bookmarks.edit .mark img{-webkit-user-drag:none}
@@ -549,6 +556,14 @@
       background:
         radial-gradient(150% 46% at 50% -14%, rgba(255,255,255,.20), rgba(255,255,255,0) 72%),
         radial-gradient(120% 90% at 8% -34%, rgba(255,255,255,.14), rgba(255,255,255,0) 56%);
+    }
+  }
+
+  @media (prefers-color-scheme: dark){
+    .mark .ico{
+      background:linear-gradient(160deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.05) 50%, rgba(255,255,255,.09) 100%);
+      box-shadow:0 8px 20px rgba(0,0,0,.45), 0 0 0 .5px rgba(0,0,0,.4),
+                 inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.07);
     }
   }
 </style>
