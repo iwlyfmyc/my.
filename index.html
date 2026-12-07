@@ -254,38 +254,6 @@
   .revealed .edit-toggle:hover{opacity:.72; background:var(--pill)}
   .revealed .edit-toggle:active{transform:scale(.92)}
   .revealed .edit-toggle[aria-pressed="true"]{opacity:1; background:var(--pill)}
-  /* 批量导入输入框：只在编辑态出现在笔的上方 */
-  .batch{
-    position:fixed;
-    top:calc(env(safe-area-inset-top) + 62px);
-    right:calc(env(safe-area-inset-right) + 16px);
-    width:min(300px, calc(100vw - 32px));
-    z-index:3;
-    opacity:0;
-    pointer-events:none;
-    transform:translateY(-6px);
-    transition:opacity .3s ease, transform .34s cubic-bezier(.2,.7,.3,1);
-  }
-  .batch input{
-    width:100%;
-    height:38px;
-    box-sizing:border-box;
-    padding:0 12px;
-    border:1px solid var(--pill-focus);
-    border-radius:12px;
-    background:var(--pill);
-    color:var(--fg);
-    font-size:13px;
-    font-family:inherit;
-    text-align:left;
-    outline:none;
-    transition:border-color .2s ease, background .2s ease;
-  }
-  .batch input:placeholder-shown{text-align:left; caret-color:auto}
-  .batch input:focus{text-align:left}
-  .batch input::placeholder{color:var(--muted)}
-  .batch input:focus{border-color:var(--fg); background:transparent}
-  body.revealed.editing .batch{opacity:1; pointer-events:auto; transform:none}
   /* ===== 网站收藏 ===== */
   .bookmarks{
     position:absolute;
@@ -386,6 +354,17 @@
   }
   .bookmarks.edit .del{opacity:1; transform:scale(1); pointer-events:auto; color:var(--fg)}
   .bookmarks.edit .mark .ico{box-shadow:0 0 0 1.5px var(--pill-focus)}
+  /* 编辑态拖拽排序 */
+  .bookmarks.edit .mark{cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none}
+  .bookmarks.edit .mark img{-webkit-user-drag:none}
+  .mark.dragging{
+    z-index:8;
+    transition:none !important;
+    cursor:grabbing;
+    opacity:.95;
+  }
+  .mark.dragging .ico{box-shadow:0 10px 26px rgba(0,0,0,.18)}
+  .mark.drop{background:var(--pill); outline:1.5px dashed var(--muted); outline-offset:2px}
   .del:hover{color:var(--fg)}
   /* 添加弹窗 */
   .dlg{
@@ -436,6 +415,17 @@
   }
   .card input::placeholder{color:var(--muted)}
   .card input:focus{background:var(--pill-focus)}
+  /* 弹窗内的批量导入区 */
+  .card .sep{
+    display:flex; align-items:center; gap:10px;
+    margin:4px 0 10px;
+    font-size:11px; letter-spacing:.1em; color:var(--muted);
+  }
+  .card .sep::before, .card .sep::after{
+    content:''; flex:1; height:1px; background:var(--pill-focus);
+  }
+  .card input.bulk{font-size:13px; height:40px}
+  .card input.bulk::placeholder{letter-spacing:0}
   .card .row{display:flex; gap:10px; margin-top:6px}
   .card .row button{
     flex:1;
@@ -516,15 +506,14 @@
 
   <p class="quote">「若是真英雄 怎会怕」</p>
 
-  <div class="batch" id="batch">
-    <input id="bq" type="text" placeholder="粘贴指令，回车添加" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="批量添加收藏">
-  </div>
 
   <div class="dlg" id="dlg" hidden>
     <div class="card">
       <h3>添加网站</h3>
       <input id="mN" type="text" placeholder="名称，如 哔哩哔哩" maxlength="14" autocomplete="off">
       <input id="mU" type="text" placeholder="网址，如 bilibili.com" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="sep">批量</div>
+      <input id="bq" class="bulk" type="text" placeholder="名称|网址;名称|网址，回车导入" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="批量添加收藏">
       <div class="row">
         <button type="button" id="mCancel">取消</button>
         <button type="button" id="mSave" class="primary">添加</button>
@@ -720,6 +709,9 @@
       a.className = 'mark';
       a.href = m.u;
       a.rel = 'noopener noreferrer';
+      a.draggable = false;
+      a.setAttribute('data-i', i);
+      a.addEventListener('dragstart', function(ev){ ev.preventDefault(); });
 
       var ico = document.createElement('span');
       ico.className = 'ico';
@@ -822,17 +814,92 @@
     batchImport.t = setTimeout(function(){ bq.placeholder = bqHint; }, 2600);
   }
   bq.addEventListener('keydown', function(e){
-    if(e.key === 'Enter'){ e.preventDefault(); batchImport(bq.value); }
-    if(e.key === 'Escape'){ bq.value = ''; bq.blur(); }
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      if(!bq.value.trim()) return;
+      batchImport(bq.value);
+      closeDlg();
+    }
+    if(e.key === 'Escape'){ e.preventDefault(); closeDlg(); }
   });
   bq.addEventListener('paste', function(){
-    setTimeout(function(){ if(bq.value.trim()) batchImport(bq.value); }, 30);
+    setTimeout(function(){
+      if(!bq.value.trim()) return;
+      batchImport(bq.value);
+      closeDlg();
+    }, 30);
   });
 
   document.addEventListener('pointerdown', function(e){
     if(!mkWrap.classList.contains('edit')) return;
-    if(e.target.closest('.bookmarks') || e.target.closest('.dlg') || e.target.closest('.edit-toggle') || e.target.closest('.batch')) return;
+    if(e.target.closest('.bookmarks') || e.target.closest('.dlg') || e.target.closest('.edit-toggle')) return;
     setEdit(false);
+  });
+
+  /* ---------- 编辑态拖动排序 ---------- */
+  var drag = null, lastDrop = null;
+  function clearDrop(){
+    if(lastDrop){ lastDrop.classList.remove('drop'); lastDrop = null; }
+  }
+  function markAt(x, y){
+    var els = mkWrap.querySelectorAll('.mark:not(.add)');
+    var hit = null, best = 1e9;
+    for(var i = 0; i < els.length; i++){
+      var el = els[i];
+      if(el.classList.contains('dragging')) continue;
+      var r = el.getBoundingClientRect();
+      if(x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el;
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+      if(d < best){ best = d; hit = el; }
+    }
+    return best < 70 * 70 ? hit : null;
+  }
+  mkWrap.addEventListener('pointerdown', function(e){
+    if(!mkWrap.classList.contains('edit')) return;
+    var el = e.target.closest ? e.target.closest('.mark') : null;
+    if(!el || el.classList.contains('add')) return;
+    drag = { el: el, from: +el.getAttribute('data-i'), x: e.clientX, y: e.clientY, moved: false };
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+  }, true);
+
+  document.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if(!drag.moved){
+      if(Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      drag.moved = true;
+      drag.el.classList.add('dragging');
+      clearDrop();
+    }
+    drag.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.08)';
+    var t = markAt(e.clientX, e.clientY);
+    if(t !== lastDrop){
+      clearDrop();
+      if(t && t !== drag.el){ t.classList.add('drop'); lastDrop = t; }
+    }
+  }, {passive: true});
+
+  function endDrag(){
+    if(!drag) return;
+    var d = drag; drag = null;
+    d.el.classList.remove('dragging');
+    d.el.style.transform = '';
+    var to = lastDrop ? +lastDrop.getAttribute('data-i') : -1;
+    clearDrop();
+    if(d.moved && to >= 0 && to !== d.from){
+      marks.splice(to, 0, marks.splice(d.from, 1)[0]);
+      saveMarks();
+      renderMarks();
+    }
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', function(){
+    if(!drag) return;
+    drag.el.classList.remove('dragging');
+    drag.el.style.transform = '';
+    drag = null;
+    clearDrop();
   });
 
   /* 添加弹窗 */
@@ -840,6 +907,8 @@
     dlg.hidden = false;
     mN.value = '';
     mU.value = '';
+    bq.value = '';
+    bq.placeholder = bqHint;
     requestAnimationFrame(function(){ dlg.classList.add('show'); });
     setTimeout(function(){ try{ mN.focus(); }catch(err){} }, 140);
   }
@@ -907,7 +976,7 @@
                 e.clientY > penZone.top - 12 && e.clientY < penZone.bottom + 12;
     if(inPen) return;
     var t = e.target;
-    if(t && t.closest && (t.closest('.bookmarks') || t.closest('.edit-toggle') || t.closest('.dlg') || t.closest('.batch'))) return;
+    if(t && t.closest && (t.closest('.bookmarks') || t.closest('.edit-toggle') || t.closest('.dlg'))) return;
     var r = document.getElementById('f').getBoundingClientRect();
     if(e.clientY < r.top - 2) hideMarks();            /* 上方空白：随时可收起 */
     else if(e.clientY > r.bottom + 2 && !wasFocused) revealMarks();
