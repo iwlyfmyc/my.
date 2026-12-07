@@ -254,6 +254,38 @@
   .revealed .edit-toggle:hover{opacity:.72; background:var(--pill)}
   .revealed .edit-toggle:active{transform:scale(.92)}
   .revealed .edit-toggle[aria-pressed="true"]{opacity:1; background:var(--pill)}
+  /* 批量导入输入框：只在编辑态出现在笔的上方 */
+  .batch{
+    position:fixed;
+    top:calc(env(safe-area-inset-top) + 62px);
+    right:calc(env(safe-area-inset-right) + 16px);
+    width:min(300px, calc(100vw - 32px));
+    z-index:3;
+    opacity:0;
+    pointer-events:none;
+    transform:translateY(-6px);
+    transition:opacity .3s ease, transform .34s cubic-bezier(.2,.7,.3,1);
+  }
+  .batch input{
+    width:100%;
+    height:38px;
+    box-sizing:border-box;
+    padding:0 12px;
+    border:1px solid var(--pill-focus);
+    border-radius:12px;
+    background:var(--pill);
+    color:var(--fg);
+    font-size:13px;
+    font-family:inherit;
+    text-align:left;
+    outline:none;
+    transition:border-color .2s ease, background .2s ease;
+  }
+  .batch input:placeholder-shown{text-align:left; caret-color:auto}
+  .batch input:focus{text-align:left}
+  .batch input::placeholder{color:var(--muted)}
+  .batch input:focus{border-color:var(--fg); background:transparent}
+  body.revealed.editing .batch{opacity:1; pointer-events:auto; transform:none}
   /* ===== 网站收藏 ===== */
   .bookmarks{
     position:absolute;
@@ -433,6 +465,8 @@
     .mark .ico{width:44px; height:44px; border-radius:13px}
     .mark .ico img{width:24px; height:24px}
     .mark .t{font-size:11.5px; max-width:76px}
+    .batch{top:calc(env(safe-area-inset-top) + 64px); width:calc(100vw - 24px); right:12px}
+    .batch input{font-size:16px; height:42px}
   }
   @media (orientation:landscape) and (max-height:560px){
     .edit-toggle{width:36px; height:36px; top:calc(env(safe-area-inset-top) + 6px); right:calc(env(safe-area-inset-right) + 10px)}
@@ -481,6 +515,10 @@
   </main>
 
   <p class="quote">「若是真英雄 怎会怕」</p>
+
+  <div class="batch" id="batch">
+    <input id="bq" type="text" placeholder="粘贴指令，回车添加" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="批量添加收藏">
+  </div>
 
   <div class="dlg" id="dlg" hidden>
     <div class="card">
@@ -738,6 +776,7 @@
   var editBtn = document.getElementById('editToggle');
   function setEdit(on){
     mkWrap.classList.toggle('edit', !!on);
+    document.body.classList.toggle('editing', !!on);
     editBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     if(on) requestAnimationFrame(fitMarks);
   }
@@ -745,9 +784,54 @@
     setEdit(!mkWrap.classList.contains('edit'));
   });
 
+  /* ---------- 批量添加：粘贴 "名称|网址" 组成的一串，回车导入 ---------- */
+  var bq = document.getElementById('bq');
+  var bqHint = bq.getAttribute('placeholder');
+  function batchImport(raw){
+    if(!String(raw || '').trim()) return;
+    var parts = String(raw || '').split(/[\n;；]+/);
+    var added = 0, dup = 0, bad = 0;
+    parts.forEach(function(line){
+      var t = line.trim();
+      if(!t) return;
+      var sep = t.indexOf('|') > -1 ? '|' : (t.indexOf('，') > -1 ? '，' : ',');
+      var a = t.split(sep);
+      var name = (a.length > 1 ? a[0] : '').trim();
+      var url = (a.length > 1 ? a.slice(1).join(sep) : a[0]).trim();
+      if(!url){ bad++; return; }
+      if(!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      var host = domainOf(url);
+      if(!host){ bad++; return; }
+      var exist = marks.some(function(m){
+        return domainOf(m.u) === host;
+      });
+      if(exist){ dup++; return; }
+      marks.push({ n: name || host.replace(/^www\./, ''), u: url });
+      added++;
+    });
+    if(added){
+      saveMarks();
+      renderMarks();
+    }
+    var msg = added ? ('已添加 ' + added + ' 个') : '没识别到新网址';
+    if(dup) msg += '，重复 ' + dup;
+    if(bad) msg += '，无效 ' + bad;
+    bq.value = '';
+    bq.placeholder = msg;
+    clearTimeout(batchImport.t);
+    batchImport.t = setTimeout(function(){ bq.placeholder = bqHint; }, 2600);
+  }
+  bq.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); batchImport(bq.value); }
+    if(e.key === 'Escape'){ bq.value = ''; bq.blur(); }
+  });
+  bq.addEventListener('paste', function(){
+    setTimeout(function(){ if(bq.value.trim()) batchImport(bq.value); }, 30);
+  });
+
   document.addEventListener('pointerdown', function(e){
     if(!mkWrap.classList.contains('edit')) return;
-    if(e.target.closest('.bookmarks') || e.target.closest('.dlg') || e.target.closest('.edit-toggle')) return;
+    if(e.target.closest('.bookmarks') || e.target.closest('.dlg') || e.target.closest('.edit-toggle') || e.target.closest('.batch')) return;
     setEdit(false);
   });
 
@@ -823,7 +907,7 @@
                 e.clientY > penZone.top - 12 && e.clientY < penZone.bottom + 12;
     if(inPen) return;
     var t = e.target;
-    if(t && t.closest && (t.closest('.bookmarks') || t.closest('.edit-toggle') || t.closest('.dlg'))) return;
+    if(t && t.closest && (t.closest('.bookmarks') || t.closest('.edit-toggle') || t.closest('.dlg') || t.closest('.batch'))) return;
     var r = document.getElementById('f').getBoundingClientRect();
     if(e.clientY < r.top - 2) hideMarks();            /* 上方空白：随时可收起 */
     else if(e.clientY > r.bottom + 2 && !wasFocused) revealMarks();
