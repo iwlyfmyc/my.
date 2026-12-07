@@ -783,11 +783,22 @@
     document.body.classList.add('revealed');
     requestAnimationFrame(fitMarks);
   }
+  function hideMarks(){
+    if(!document.body.classList.contains('revealed')) return;
+    if(mkWrap.classList.contains('edit')) setEdit(false);
+    document.body.classList.remove('revealed');
+  }
   document.addEventListener('click', function(e){
-    var fBottom = document.getElementById('f').getBoundingClientRect().bottom;
-    if(e.clientY > fBottom + 2) revealMarks();
+    if(!dlg.hidden) return;
+    var r = document.getElementById('f').getBoundingClientRect();
+    if(e.clientY > r.bottom + 2) revealMarks();
+    else if(e.clientY < r.top - 2) hideMarks();   /* 搜索框上方空白：收起 */
   });
+  /* 滚轮只负责显示，不收起（太容易误触） */
   window.addEventListener('wheel', revealMarks, {passive:true});
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && dlg.hidden) hideMarks();
+  });
 
   renderMarks();
 </script>
