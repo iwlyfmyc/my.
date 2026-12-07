@@ -351,7 +351,10 @@
     pointer-events:none;
     transition:opacity .16s ease, transform .16s ease, color .16s ease;
     cursor:pointer;
+    z-index:2;
   }
+  /* 视觉 20px，实际可点区域外扩到 40px，手指不必点得那么准 */
+  .del::before{content:''; position:absolute; inset:-10px; border-radius:50%}
   .bookmarks.edit .del{opacity:1; transform:scale(1); pointer-events:auto; color:var(--fg)}
   .bookmarks.edit .mark .ico{box-shadow:0 0 0 1.5px var(--pill-focus)}
   /* 编辑态拖拽排序 */
@@ -855,21 +858,41 @@
     }
     return best < 70 * 70 ? hit : null;
   }
+  /* 拖拽结束后短时间屏蔽 click，避免松手时误触跳转或误删 */
+  var suppressClickUntil = 0;
+  document.addEventListener('click', function(e){
+    if(Date.now() < suppressClickUntil){
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  function inDelZone(x, y){
+    var dels = mkWrap.querySelectorAll('.del');
+    for(var i = 0; i < dels.length; i++){
+      var r = dels[i].getBoundingClientRect();
+      if(x > r.left - 10 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 10) return true;
+    }
+    return false;
+  }
+
   mkWrap.addEventListener('pointerdown', function(e){
     if(!mkWrap.classList.contains('edit')) return;
+    if(e.target.closest && e.target.closest('.del')) return;   /* 点删除角标不进入拖拽 */
+    if(inDelZone(e.clientX, e.clientY)) return;               /* 落在放大的删除热区里也不拖 */
     var el = e.target.closest ? e.target.closest('.mark') : null;
     if(!el || el.classList.contains('add')) return;
-    drag = { el: el, from: +el.getAttribute('data-i'), x: e.clientX, y: e.clientY, moved: false };
-    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    drag = { el: el, from: +el.getAttribute('data-i'), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
   }, true);
 
   document.addEventListener('pointermove', function(e){
     if(!drag) return;
     var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if(!drag.moved){
-      if(Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       drag.moved = true;
       drag.el.classList.add('dragging');
+      try{ drag.el.setPointerCapture(drag.pid); }catch(err){}
       clearDrop();
     }
     drag.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.08)';
@@ -887,6 +910,9 @@
     d.el.style.transform = '';
     var to = lastDrop ? +lastDrop.getAttribute('data-i') : -1;
     clearDrop();
+    if(d.moved){
+      suppressClickUntil = Date.now() + 400;
+    }
     if(d.moved && to >= 0 && to !== d.from){
       marks.splice(to, 0, marks.splice(d.from, 1)[0]);
       saveMarks();
