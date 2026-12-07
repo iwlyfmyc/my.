@@ -810,6 +810,13 @@
   }
   document.addEventListener('click', function(e){
     if(!dlg.hidden) return;
+    /* 编辑笔和收藏区所在的一片区域不参与收起，避免点笔被误判成点空白 */
+    var penZone = editBtn.getBoundingClientRect();
+    var inPen = e.clientX > penZone.left - 12 && e.clientX < penZone.right + 12 &&
+                e.clientY > penZone.top - 12 && e.clientY < penZone.bottom + 12;
+    if(inPen) return;
+    var t = e.target;
+    if(t && t.closest && (t.closest('.bookmarks') || t.closest('.edit-toggle') || t.closest('.dlg'))) return;
     var r = document.getElementById('f').getBoundingClientRect();
     if(e.clientY > r.bottom + 2) revealMarks();
     else if(e.clientY < r.top - 2) hideMarks();   /* 搜索框上方空白：收起 */
