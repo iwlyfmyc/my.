@@ -808,6 +808,13 @@
     if(mkWrap.classList.contains('edit')) setEdit(false);
     document.body.classList.remove('revealed');
   }
+  /* 点空白展开前记一下搜索框是不是正在聚焦：聚焦中点下方只收起键盘，不展开收藏 */
+  var wasFocused = false;
+  document.addEventListener('pointerdown', function(){
+    var el = document.activeElement;
+    wasFocused = !!(el && el.id === 'q');
+  }, true);
+
   document.addEventListener('click', function(e){
     if(!dlg.hidden) return;
     /* 编辑笔和收藏区所在的一片区域不参与收起，避免点笔被误判成点空白 */
@@ -818,8 +825,8 @@
     var t = e.target;
     if(t && t.closest && (t.closest('.bookmarks') || t.closest('.edit-toggle') || t.closest('.dlg'))) return;
     var r = document.getElementById('f').getBoundingClientRect();
-    if(e.clientY > r.bottom + 2) revealMarks();
-    else if(e.clientY < r.top - 2) hideMarks();   /* 搜索框上方空白：收起 */
+    if(e.clientY < r.top - 2) hideMarks();            /* 上方空白：随时可收起 */
+    else if(e.clientY > r.bottom + 2 && !wasFocused) revealMarks();
   });
   /* 滚轮只负责显示，不收起（太容易误触） */
   window.addEventListener('wheel', revealMarks, {passive:true});
