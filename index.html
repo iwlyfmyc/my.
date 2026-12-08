@@ -1209,6 +1209,14 @@
   });
 
   renderMarks();
+
+  /* ---------- 离线壳：在线走网络，断网用上次缓存的这一页 ---------- */
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      /* file:// 下会直接报错，catch 掉即可；https / localhost 正常注册 */
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    });
+  }
 </script>
 </body>
 </html>
