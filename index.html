@@ -484,6 +484,26 @@
   }
   .card input.bulk{font-size:13px; height:40px}
   .card input.bulk::placeholder{letter-spacing:0}
+  /* 弹窗内的导入 / 导出 */
+  .card .io{display:flex; align-items:center; gap:8px; margin:0 0 10px}
+  .card .io input{margin:0; flex:1 1 auto; min-width:0}
+  .card .io button{
+    flex:none;
+    height:40px;
+    padding:0 15px;
+    border:1px solid var(--pill-focus);
+    border-radius:12px;
+    background:transparent;
+    color:var(--fg);
+    font:inherit;
+    font-size:13px;
+    cursor:pointer;
+    transition:background .18s ease, color .18s ease, border-color .18s ease, opacity .18s ease;
+  }
+  .card .io button:hover{background:var(--pill)}
+  .card .io button.on{background:var(--fg); border-color:var(--fg); color:var(--bg)}
+  .card .io button.on:hover{opacity:.86}
+
   .card .row{display:flex; gap:10px; margin-top:6px}
   .card .row button{
     flex:1;
@@ -610,10 +630,14 @@
   <div class="dlg" id="dlg" hidden>
     <div class="card">
       <h3>添加网站</h3>
-      <input id="mN" type="text" placeholder="名称，如 哔哩哔哩" maxlength="14" autocomplete="off">
-      <input id="mU" type="text" placeholder="网址，如 bilibili.com" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div class="sep">批量</div>
-      <input id="bq" class="bulk" type="text" placeholder="名称|网址;名称|网址，回车导入" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="批量添加收藏">
+      <input id="mN" type="text" placeholder="名称，如 ml." maxlength="14" autocomplete="off">
+      <input id="mU" type="text" placeholder="网址，如 iwlyfmyc.top" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="sep">导入 / 导出</div>
+      <div class="io">
+        <input id="bq" class="bulk" type="text" placeholder="名称|网址;名称|网址" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="批量导入收藏，或留空导出">
+        <button type="button" id="ioBtn">导出</button>
+      </div>
+
       <div class="row">
         <button type="button" id="mCancel">取消</button>
         <button type="button" id="mSave" class="primary">添加</button>
@@ -889,6 +913,29 @@
   /* ---------- 批量添加：粘贴 "名称|网址" 组成的一串，回车导入 ---------- */
   var bq = document.getElementById('bq');
   var bqHint = bq.getAttribute('placeholder');
+  var ioBtn = document.getElementById('ioBtn');
+
+  /* 框里没内容 → 按钮是导出；有内容 → 变成导入 */
+  function syncIO(){
+    var has = !!bq.value.trim();
+    ioBtn.textContent = has ? '导入' : '导出';
+    ioBtn.classList.toggle('on', has);
+    ioBtn.title = has ? '导入框里的内容（按回车同效）' : '把全部收藏复制成一段可导入的文本';
+  }
+  bq.addEventListener('input', syncIO);
+  ioBtn.addEventListener('click', function(){
+    if(bq.value.trim()){ batchImport(bq.value); return; }
+    if(!marks.length){ flashIO('暂无收藏'); return; }
+    var txt = exportText();
+    copyText(txt, function(ok){
+      if(ok){ flashIO('已复制'); return; }
+      /* 实在写不进剪贴板，就把文本填进框里选中，提示手动复制 */
+      bq.value = txt;
+      bq.focus();
+      try{ bq.select(); }catch(e){}
+      flashIO('Ctrl+C 复制');
+    });
+  });
   function batchImport(raw){
     if(!String(raw || '').trim()) return;
     var parts = String(raw || '').split(/[\n;；]+/);
@@ -922,6 +969,7 @@
     bq.placeholder = msg;
     clearTimeout(batchImport.t);
     batchImport.t = setTimeout(function(){ bq.placeholder = bqHint; }, 2600);
+    syncIO();
   }
   bq.addEventListener('keydown', function(e){
     if(e.key === 'Enter'){
@@ -932,13 +980,7 @@
     }
     if(e.key === 'Escape'){ e.preventDefault(); closeDlg(); }
   });
-  bq.addEventListener('paste', function(){
-    setTimeout(function(){
-      if(!bq.value.trim()) return;
-      batchImport(bq.value);
-      closeDlg();
-    }, 30);
-  });
+
 
   document.addEventListener('pointerdown', function(e){
     if(!mkWrap.classList.contains('edit')) return;
@@ -1038,6 +1080,7 @@
   /* 添加弹窗 */
   function openDlg(){
     dlg.hidden = false;
+    syncIO();
     mN.value = '';
     mU.value = '';
     bq.value = '';
@@ -1072,6 +1115,51 @@
   document.addEventListener('keydown', function(e){
     if(e.key === 'Escape' && !dlg.hidden) closeDlg();
   });
+  /* ---------- 导出：生成和导入同格式的文本，直接进剪贴板 ---------- */
+  function exportText(){
+    return marks.map(function(m){
+      var n = String(m.n || domainOf(m.u)).replace(/[|;；\n]/g, ' ').trim();
+      return (n || domainOf(m.u)) + '|' + m.u;
+    }).join(';');
+  }
+  function copyText(txt, done){
+    var settled = false;
+    function finish(ok){
+      if(settled) return;
+      settled = true;
+      clearTimeout(guard);
+      done(ok);
+    }
+    function fallback(){
+      var ok = false;
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.opacity = '0';
+        ta.setAttribute('readonly', '');
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, txt.length);
+        try{ ok = document.execCommand('copy'); }catch(e){ ok = false; }
+        document.body.removeChild(ta);
+      }catch(e){ ok = false; }
+      finish(ok);
+    }
+    /* 剪贴板 API 有时既不 resolve 也不 reject（没焦点、被策略拦），600ms 后直接走兜底 */
+    var guard = setTimeout(fallback, 600);
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ finish(true); }, function(){ fallback(); });
+    } else {
+      fallback();
+    }
+  }
+  function flashIO(msg){
+    ioBtn.textContent = msg;
+    clearTimeout(flashIO.t);
+    flashIO.t = setTimeout(syncIO, 1600);
+  }
 
   /* 收藏区高度自适配：不越过底部诗句 */
   function fitMarks(){
