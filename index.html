@@ -641,11 +641,17 @@
   .pgR, .arD, .arU, .spen{transform-box:fill-box}
   .pgR{transform-origin:left center}
   .spen{transform-origin:86% 86%}
-  .sbtn.play .pgR, .sbtn:hover .pgR{animation:pageFlip .55s ease}
+  .sbtn.play .pgR, .sbtn:hover .pgR{animation:pageFlip .9s cubic-bezier(.42,0,.32,1)}
   .sbtn.play .arD, .sbtn:hover .arD{animation:arrDn .5s ease}
   .sbtn.play .arU, .sbtn:hover .arU{animation:arrUp .5s ease}
   .sbtn.play .spen, .sbtn:hover .spen{animation:penWrite .5s ease}
-  @keyframes pageFlip{0%,100%{transform:none;opacity:1} 40%{transform:scaleX(.18);opacity:.5} 68%{transform:scaleX(.7);opacity:.85}}
+  @keyframes pageFlip{
+    0%{transform:scaleX(1)}
+    44%{transform:scaleX(0)}
+    68%{transform:scaleX(-1)}
+    84%{transform:scaleX(-1)}
+    100%{transform:scaleX(1)}
+  }
   @keyframes arrDn{0%,100%{transform:none} 45%{transform:translateY(4px)}}
   @keyframes arrUp{0%,100%{transform:none} 45%{transform:translateY(-4px)}}
   @keyframes penWrite{0%,100%{transform:none} 28%{transform:rotate(-9deg)} 64%{transform:rotate(5deg)}}
@@ -1191,7 +1197,7 @@
   /* 点任意设置行，图标先动一下再执行，动效才看得见 */
   function tapIcon(b, fn){
     b.classList.remove('play'); void b.offsetWidth; b.classList.add('play');
-    setTimeout(function(){ b.classList.remove('play'); }, 720);
+    setTimeout(function(){ b.classList.remove('play'); }, 1050);
     setTimeout(fn, 130);
   }
   document.getElementById('ioClose').addEventListener('click', closeIO);
