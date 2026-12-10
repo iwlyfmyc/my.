@@ -607,6 +607,10 @@
 
   .settings[hidden]{display:none}
   .settings.show{opacity:1; transform:none; pointer-events:auto}
+  /* 电脑有鼠标，收起要干脆，别拖 */
+  @media (hover:hover) and (pointer:fine){
+    .settings{transition:opacity .14s ease, transform .18s cubic-bezier(.4,0,.2,1)}
+  }
   /* 每一行是一块圆角条，hover 只染这块 */
   .srow, .sbtn{
     position:relative;
@@ -1096,7 +1100,9 @@
   var rowIO   = document.getElementById('rowIO');
   var iodlg   = document.getElementById('iodlg');
   var rootEl  = document.documentElement;
-  var PANEL_MS = 340;                 /* 与 .settings 收起过渡时长保持一致 */
+  /* 有鼠标的设备：悬停给反馈，点击一律立即执行，不播动效不等延迟 */
+  var HOVER_OK = !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
+  var PANEL_MS = HOVER_OK ? 180 : 340;   /* 与 .settings 收起过渡时长保持一致 */
   var panelT, dlgT;
 
   function openPanel(){
@@ -1199,13 +1205,14 @@
   rowIO.addEventListener('click', function(){
     tapIcon(rowIO);
     closePanel();
+    if(HOVER_OK){ openIO(); return; }          /* 电脑：立刻弹，不再等 */
     clearTimeout(dlgT);
-    dlgT = setTimeout(openIO, PANEL_MS + 90);   /* 等设置栏收干净再弹 */
+    dlgT = setTimeout(openIO, PANEL_MS + 90);  /* 手机：等设置栏收干净再弹 */
   });
   /* 点任意设置行，图标先动一下再执行，动效才看得见 */
   function tapIcon(b){
-    /* 电脑有悬停反馈，点击不再重复播；手机没悬停，靠点击触发动效 */
-    if(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    /* 有悬停的设备（电脑）点击不播动效，反馈交给 hover */
+    if(HOVER_OK) return;
     b.classList.remove('play'); void b.offsetWidth; b.classList.add('play');
     setTimeout(function(){ b.classList.remove('play'); }, 1050);
   }
@@ -1259,8 +1266,9 @@
   rowQuote.addEventListener('click', function(){
     tapIcon(rowQuote);
     closePanel();
+    if(HOVER_OK){ openQuote(); return; }          /* 电脑：立刻弹，不再等 */
     clearTimeout(dlgT);
-    dlgT = setTimeout(openQuote, PANEL_MS + 90);   /* 等设置栏收干净再弹 */
+    dlgT = setTimeout(openQuote, PANEL_MS + 90);  /* 手机：等设置栏收干净再弹 */
   });
   document.getElementById('qCancel').addEventListener('click', closeQuote);
   document.getElementById('qSave').addEventListener('click', saveQuote);
