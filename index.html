@@ -1125,6 +1125,7 @@
   }
   rowTheme.addEventListener('click', function(){
     setTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+    closePanel();      /* 切完直接收面板，能马上看到整页效果 */
   });
 
   /* 编辑收藏：点一下直接进编辑态，点空白处退出 */
