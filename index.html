@@ -602,7 +602,7 @@
     transform:translateY(-7px) scale(.96);
     transform-origin:top right;
     pointer-events:none;
-    transition:opacity .16s ease, transform .32s cubic-bezier(.16,.9,.26,1.05);
+    transition:opacity .2s ease, transform .34s cubic-bezier(.16,.9,.26,1.05);
   }
 
   .settings[hidden]{display:none}
@@ -1096,8 +1096,11 @@
   var rowIO   = document.getElementById('rowIO');
   var iodlg   = document.getElementById('iodlg');
   var rootEl  = document.documentElement;
+  var PANEL_MS = 340;                 /* 与 .settings 收起过渡时长保持一致 */
+  var panelT, dlgT;
 
   function openPanel(){
+    clearTimeout(panelT);
     panel.hidden = false;
     document.body.classList.add('panel-open');
     requestAnimationFrame(function(){ panel.classList.add('show'); });
@@ -1108,7 +1111,8 @@
     panel.classList.remove('show');
     document.body.classList.remove('panel-open');
     setBtn.setAttribute('aria-expanded', 'false');
-    setTimeout(function(){ panel.hidden = true; }, 180);
+    clearTimeout(panelT);
+    panelT = setTimeout(function(){ panel.hidden = true; }, PANEL_MS);
   }
   setBtn.addEventListener('click', function(e){
     e.preventDefault();
@@ -1159,10 +1163,9 @@
     });
   }
   rowTheme.addEventListener('click', function(){
-    tapIcon(rowTheme, function(){
-      setTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
-      closePanel();      /* 切完直接收面板，能马上看到整页效果 */
-    });
+    tapIcon(rowTheme);
+    setTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+    closePanel();      /* 切完直接收面板，能马上看到整页效果 */
   });
 
   /* 编辑收藏：点一下直接进编辑态，点空白处退出 */
@@ -1172,11 +1175,10 @@
     if(on) requestAnimationFrame(fitMarks);
   }
   rowEdit.addEventListener('click', function(){
-    tapIcon(rowEdit, function(){
-      revealMarks();
-      closePanel();
-      setEdit(true);
-    }, 240);
+    tapIcon(rowEdit);
+    revealMarks();
+    closePanel();
+    setEdit(true);
   });
 
   /* 导入 / 导出：单独一个弹窗 */
@@ -1194,12 +1196,18 @@
     iodlg.classList.remove('show');
     setTimeout(function(){ iodlg.hidden = true; }, 200);
   }
-  rowIO.addEventListener('click', function(){ tapIcon(rowIO, openIO); });
+  rowIO.addEventListener('click', function(){
+    tapIcon(rowIO);
+    closePanel();
+    clearTimeout(dlgT);
+    dlgT = setTimeout(openIO, PANEL_MS + 90);   /* 等设置栏收干净再弹 */
+  });
   /* 点任意设置行，图标先动一下再执行，动效才看得见 */
-  function tapIcon(b, fn, delay){
+  function tapIcon(b){
+    /* 电脑有悬停反馈，点击不再重复播；手机没悬停，靠点击触发动效 */
+    if(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) return;
     b.classList.remove('play'); void b.offsetWidth; b.classList.add('play');
     setTimeout(function(){ b.classList.remove('play'); }, 1050);
-    setTimeout(fn, delay || 130);
   }
   document.getElementById('ioClose').addEventListener('click', closeIO);
   iodlg.addEventListener('click', function(e){ if(e.target === iodlg) closeIO(); });
@@ -1248,7 +1256,12 @@
     try{ localStorage.setItem(Q_KEY, v); }catch(e){}
     closeQuote();
   }
-  rowQuote.addEventListener('click', function(){ tapIcon(rowQuote, openQuote); });
+  rowQuote.addEventListener('click', function(){
+    tapIcon(rowQuote);
+    closePanel();
+    clearTimeout(dlgT);
+    dlgT = setTimeout(openQuote, PANEL_MS + 90);   /* 等设置栏收干净再弹 */
+  });
   document.getElementById('qCancel').addEventListener('click', closeQuote);
   document.getElementById('qSave').addEventListener('click', saveQuote);
   qdlg.addEventListener('click', function(e){ if(e.target === qdlg) closeQuote(); });
