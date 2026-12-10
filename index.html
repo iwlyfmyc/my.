@@ -720,7 +720,7 @@
   <div class="dlg" id="qdlg" hidden>
     <div class="card">
       <h3>底部题词</h3>
-      <input id="qText" type="text" placeholder="留空则恢复默认" maxlength="40" autocomplete="off">
+      <input id="qText" type="text" placeholder="「若是真英雄 怎会怕」" maxlength="40" autocomplete="off">
       <div class="row">
         <button type="button" id="qCancel">取消</button>
         <button type="button" id="qSave" class="primary">保存</button>
@@ -1194,11 +1194,17 @@
 
   function openQuote(){
     closePanel();
-    qText.value = quoteEl.textContent;
+    /* 还是默认那句就留空，让占位文字显示默认；改过才回填当前句子 */
+    var cur = quoteEl.textContent;
+    var custom = (cur && cur !== DEFAULT_QUOTE) ? cur : '';
+    qText.value = custom;
     qdlg.hidden = false;
     requestAnimationFrame(function(){ qdlg.classList.add('show'); });
     setTimeout(function(){
-      try{ qText.focus(); qText.select(); }catch(e){}
+      try{
+        qText.focus();
+        if(custom) qText.select();     /* 有自定义内容就全选，直接覆盖 */
+      }catch(e){}
     }, 140);
   }
   function closeQuote(){
