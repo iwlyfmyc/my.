@@ -1,7 +1,8 @@
-/* ml. 离线壳
-   在线时永远先要网络（顺带更新缓存），断网时回退到上一次的页面。
+/* ml. 离线壳（缓存优先）
+   打开时先把上次存下的页面立刻显示出来，同时在后台去要新版本、写回缓存。
+   代价：刚改完的版本，第一次打开可能还是旧的，刷新一下就更新。
    改版后把下面的版本号 +1，旧缓存会在下次打开时自动清掉。 */
-var CACHE = 'ml-shell-v1';
+var CACHE = 'ml-shell-v2';
 var SHELL = './index.html';
 
 self.addEventListener('install', function(e){
@@ -33,25 +34,31 @@ self.addEventListener('fetch', function(e){
   try{ url = new URL(req.url); }catch(err){ return; }
   if(url.origin !== self.location.origin) return;
 
-  /* 只有“打开页面”这一种请求走离线兜底 */
-  if(req.mode === 'navigate'){
-    e.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then(function(res){
-          if(res && res.ok){
-            var copy = res.clone();
-            caches.open(CACHE).then(function(c){ c.put(SHELL, copy); }).catch(function(){});
-          }
-          return res;
-        })
-        .catch(function(){
-          return caches.match(SHELL).then(function(hit){
-            return hit || caches.match('./') || new Response('离线，且还没有缓存过页面', {
-              status: 503,
-              headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-            });
-          });
-        })
-    );
-  }
+  /* 只有“打开页面”这一种请求走离线壳 */
+  if(req.mode !== 'navigate') return;
+
+  /* 后台更新：不管有没有缓存，都去要一份新的写回缓存 */
+  var bg = fetch(req, { cache: 'no-cache' })
+    .then(function(res){
+      if(res && res.ok){
+        var copy = res.clone();
+        return caches.open(CACHE).then(function(c){ return c.put(SHELL, copy); });
+      }
+    })
+    .catch(function(){});
+  e.waitUntil(bg);
+
+  e.respondWith(
+    caches.match(SHELL).then(function(hit){
+      if(hit) return hit;                     /* 有缓存：立刻给，不等网络 */
+      return bg.then(function(){              /* 没缓存（第一次）：等这次网络 */
+        return caches.match(SHELL);
+      }).then(function(r){
+        return r || new Response('离线，且还没有缓存过页面', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      });
+    })
+  );
 });
