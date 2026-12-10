@@ -607,9 +607,7 @@
 
   .settings[hidden]{display:none}
   .settings.show{opacity:1; transform:none; pointer-events:auto}
-  /* 只有编辑收藏这一行才走快收，其余保持原样 */
-  .settings.fast{transition:opacity .14s ease, transform .18s cubic-bezier(.4,0,.2,1)}
-  /* 电脑有鼠标，收起要干脆，别拖 */
+  /* 电脑有鼠标，没有点击动画，收起干脆利落；手机保留慢收好看动画 */
   @media (hover:hover) and (pointer:fine){
     .settings{transition:opacity .14s ease, transform .18s cubic-bezier(.4,0,.2,1)}
   }
@@ -1102,26 +1100,39 @@
   var rowIO   = document.getElementById('rowIO');
   var iodlg   = document.getElementById('iodlg');
   var rootEl  = document.documentElement;
-  /* 有鼠标的设备：悬停给反馈，点击一律立即执行，不播动效不等延迟 */
+  /* 电脑有鼠标：动效交给悬停，点击不播动画；手机没悬停，点击才播 */
   var HOVER_OK = !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
-  var PANEL_MS = HOVER_OK ? 180 : 340;   /* 与 .settings 收起过渡时长保持一致 */
+  var LEAD = HOVER_OK ? 100 : 200;              /* 点击到开始收面板的间隔 */
+  var PANEL_MS = HOVER_OK ? 180 : 340;          /* 面板收起耗时，与 CSS 过渡一致 */
   var panelT, dlgT;
 
   function openPanel(){
     clearTimeout(panelT);
-    panel.classList.remove('fast');
     panel.hidden = false;
     document.body.classList.add('panel-open');
     requestAnimationFrame(function(){ panel.classList.add('show'); });
     setBtn.setAttribute('aria-expanded', 'true');
   }
-  function closePanel(ms){
+  function closePanel(){
     if(panel.hidden) return;
     panel.classList.remove('show');
     document.body.classList.remove('panel-open');
     setBtn.setAttribute('aria-expanded', 'false');
     clearTimeout(panelT);
-    panelT = setTimeout(function(){ panel.hidden = true; }, ms || PANEL_MS);
+    panelT = setTimeout(function(){ panel.hidden = true; }, PANEL_MS);
+  }
+  /* 无弹窗的行：动作立刻生效，面板晚 LEAD 毫秒再收 */
+  function closeLater(){
+    clearTimeout(dlgT);
+    dlgT = setTimeout(closePanel, LEAD);
+  }
+  /* 有弹窗的行：先等 LEAD，再收面板，收完那一瞬弹出 */
+  function openWithPanel(fn){
+    clearTimeout(dlgT);
+    dlgT = setTimeout(function(){
+      closePanel();
+      setTimeout(fn, PANEL_MS);
+    }, LEAD);
   }
   setBtn.addEventListener('click', function(e){
     e.preventDefault();
@@ -1174,7 +1185,7 @@
   rowTheme.addEventListener('click', function(){
     tapIcon(rowTheme);
     setTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
-    closePanel();      /* 切完直接收面板，能马上看到整页效果 */
+    closeLater();      /* 主题立刻切，面板晚一点再收 */
   });
 
   /* 编辑收藏：点一下直接进编辑态，点空白处退出 */
@@ -1185,10 +1196,9 @@
   }
   rowEdit.addEventListener('click', function(){
     tapIcon(rowEdit);
-    panel.classList.add('fast');   /* 编辑收藏不等缓冲，收完立刻进编辑态 */
     revealMarks();
-    closePanel(180);
-    setEdit(true);
+    setEdit(true);     /* 立刻进编辑态，面板晚一点再收 */
+    closeLater();
   });
 
   /* 导入 / 导出：单独一个弹窗 */
@@ -1208,10 +1218,7 @@
   }
   rowIO.addEventListener('click', function(){
     tapIcon(rowIO);
-    closePanel();
-    if(HOVER_OK){ openIO(); return; }          /* 电脑：立刻弹，不再等 */
-    clearTimeout(dlgT);
-    dlgT = setTimeout(openIO, PANEL_MS + 90);  /* 手机：等设置栏收干净再弹 */
+    openWithPanel(openIO);   /* 收完面板那一瞬弹出 */
   });
   /* 点任意设置行，图标先动一下再执行，动效才看得见 */
   function tapIcon(b){
@@ -1269,10 +1276,7 @@
   }
   rowQuote.addEventListener('click', function(){
     tapIcon(rowQuote);
-    closePanel();
-    if(HOVER_OK){ openQuote(); return; }          /* 电脑：立刻弹，不再等 */
-    clearTimeout(dlgT);
-    dlgT = setTimeout(openQuote, PANEL_MS + 90);  /* 手机：等设置栏收干净再弹 */
+    openWithPanel(openQuote);   /* 收完面板那一瞬弹出 */
   });
   document.getElementById('qCancel').addEventListener('click', closeQuote);
   document.getElementById('qSave').addEventListener('click', saveQuote);

@@ -2,7 +2,7 @@
    打开时先把上次存下的页面立刻显示出来，同时在后台去要新版本、写回缓存。
    代价：刚改完的版本，第一次打开可能还是旧的，刷新一下就更新。
    改版后把下面的版本号 +1，旧缓存会在下次打开时自动清掉。 */
-var CACHE = 'ml-shell-v14';
+var CACHE = 'ml-shell-v15';
 var SHELL = './index.html';
 
 self.addEventListener('install', function(e){
