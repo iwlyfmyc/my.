@@ -590,7 +590,8 @@
     position:fixed;
     top:calc(env(safe-area-inset-top) + 62px);
     right:calc(env(safe-area-inset-right) + 16px);
-    width:min(158px, calc(100vw - 32px));
+    width:max-content;
+    max-width:calc(100vw - 32px);
     z-index:12;
     padding:6px;
     border-radius:22px;
@@ -610,9 +611,9 @@
   .srow, .sbtn{
     position:relative;
     z-index:3;
-    display:flex; align-items:center; justify-content:center; gap:16px;
+    display:flex; align-items:center; justify-content:flex-start; gap:16px;
     width:100%;
-    padding:15px 18px 15px 10px;
+    padding:15px 16px;
     border:0;
     border-radius:13px;
     background:none;
@@ -627,7 +628,7 @@
   }
   .srow:hover, .sbtn:hover{background:var(--icon-hover)}
   .srow:active, .sbtn:active{transform:scale(.975)}
-  .slab{font-size:16px; letter-spacing:.06em; text-align:center}
+  .slab{font-size:16px; letter-spacing:.06em; margin-right:-.06em; text-align:center}
   .sico{
     flex:none; width:17px; height:17px; color:var(--muted);
     transition:color .2s ease, transform .32s cubic-bezier(.3,1.2,.5,1);
