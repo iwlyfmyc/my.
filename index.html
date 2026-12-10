@@ -644,7 +644,12 @@
     opacity:0; transform:scale(.4); transform-origin:center;
     transition:opacity .22s ease, transform .34s cubic-bezier(.34,1.56,.64,1);
   }
-  .sbtn.on .starFill{opacity:1; transform:scale(1)}
+  .sbtn:hover .starFill{opacity:1; transform:scale(1)}
+  .sbtn.play .starFill{animation:starBlink .7s ease}
+  @keyframes starBlink{
+    0%,100%{opacity:0; transform:scale(.4)}
+    35%,70%{opacity:1; transform:scale(1)}
+  }
   .sbtn.play .arD, .sbtn:hover .arD{animation:arrDn .5s ease}
   .sbtn.play .arU, .sbtn:hover .arU{animation:arrUp .5s ease}
   .sbtn.play .spen, .sbtn:hover .spen{animation:penWrite .5s ease}
@@ -1164,7 +1169,6 @@
   function setEdit(on){
     mkWrap.classList.toggle('edit', !!on);
     document.body.classList.toggle('editing', !!on);
-    rowEdit.classList.toggle('on', !!on);   /* 编辑中星星保持实心 */
     if(on) requestAnimationFrame(fitMarks);
   }
   rowEdit.addEventListener('click', function(){
@@ -1172,7 +1176,7 @@
       revealMarks();
       closePanel();
       setEdit(true);
-    }, 320);   /* 留出星标点亮的 0.3 秒再关面板 */
+    }, 240);
   });
 
   /* 导入 / 导出：单独一个弹窗 */
